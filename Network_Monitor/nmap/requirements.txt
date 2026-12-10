@@ -1,1 +1,4 @@
-nmap>=0.7.1
+# The PyPI distribution that provides the 'nmap' module is called
+# 'python-nmap'. The plain 'nmap' name does not exist on PyPI, so it could
+# never be installed from this file.
+python-nmap>=0.7.1
