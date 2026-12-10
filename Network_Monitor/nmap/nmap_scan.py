@@ -20,6 +20,8 @@ NMAP_TARGET = os.environ.get("NMAP_TARGET", "127.0.0.1")
 NMAP_ARGUMENTS = os.environ.get("NMAP_ARGUMENTS", "-sn")
 # File the discovered hosts are stored in.
 NMAP_OUTPUT_FILE = os.environ.get("NMAP_OUTPUT_FILE", "hosts.json")
+# Seconds between two scans. Zero means that a single scan is performed.
+NMAP_SCAN_INTERVAL = int(os.environ.get("NMAP_SCAN_INTERVAL", "0"))
 
 
 def scan_network(scanner):
@@ -46,8 +48,8 @@ def compare_hosts(old_hosts, new_hosts):
     return [host for host in new_hosts if host not in old_hosts]
 
 
-def main():
-    scanner = nmap.PortScanner()
+def run_once(scanner):
+    """Perform a single scan and report the hosts that are new."""
     old_hosts = load_from_file()
     new_hosts = scan_network(scanner)
     new_entries = compare_hosts(old_hosts, new_hosts)
@@ -58,6 +60,25 @@ def main():
         print(f"No new hosts found on {NMAP_TARGET}")
 
     save_to_file(new_hosts)
+    return new_hosts
+
+
+def main():
+    scanner = nmap.PortScanner()
+    if NMAP_SCAN_INTERVAL <= 0:
+        run_once(scanner)
+        return
+
+    # Keep scanning and report every host that shows up in the meantime.
+    known_hosts = load_from_file()
+    while True:
+        new_hosts = scan_network(scanner)
+        new_entries = compare_hosts(known_hosts, new_hosts)
+        if new_entries:
+            print(f"New hosts found: {', '.join(new_entries)}")
+            known_hosts = new_hosts
+            save_to_file(known_hosts)
+        time.sleep(NMAP_SCAN_INTERVAL)
 
 
 if __name__ == "__main__":
