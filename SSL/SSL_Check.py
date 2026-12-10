@@ -58,14 +58,17 @@ class GetSSL:
             self._p_magenta(f"Check Site \t-->\t\t{website}")
             if not isinstance(exp_days, int):
                 self._p_red(f"Certificate for {website} cannot be verified!")
-            elif cert_not_after and exp_days and exp_days > 20:
+            elif exp_days > 30:
                 self._p_green(f"Valid until:\t\t\t{cert_not_after} ")
                 self._p_green(f"Valid for:\t\t\t\t{exp_days} days ")
-            elif exp_days < 15:
+            elif exp_days > 15:
                 self._p_yellow(f"Valid until:\t\t\t{cert_not_after}")
                 self._p_yellow(f"Valid for:\t\t\t\t{exp_days} days")
+            elif exp_days > 0:
+                self._p_red(f"Valid until:\t\t\t{cert_not_after}")
+                self._p_red(f"Valid for:\t\t\t\t{exp_days} days")
             else:
-                self._p_red("Something went wrong, please check the debu!")
+                self._p_red(f"Certificate for {website} has expired on {cert_not_after}")
             Style.RESET_ALL
             print()
 
