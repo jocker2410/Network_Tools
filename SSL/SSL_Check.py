@@ -7,15 +7,33 @@ import os, ssl, socket
 from datetime import datetime
 from colorama import Fore, Style
 
+# --- Configuration -------------------------------------------------------
+# The checked hosts are read from the environment so that no target is
+# hardcoded in the source code. The default keeps the previous behaviour.
+# Comma separated list of hosts whose certificate is inspected.
+SSL_CHECK_TARGETS = os.environ.get(
+    "SSL_CHECK_TARGETS",
+    "eval.testdom.com,sploitus.com,exploit-db.com,vscode.dev,perplexity.ai",
+)
+# TLS port that is used for the certificate check.
+SSL_CHECK_PORT = int(os.environ.get("SSL_CHECK_PORT", "443"))
+
+
+def target_sites():
+    """Return the configured list of hosts as a list of strings."""
+    return [site.strip() for site in SSL_CHECK_TARGETS.split(",") if site.strip()]
+
+
 class GetSSL:
-    def __init__(self, websites):
+    def __init__(self, websites, port=SSL_CHECK_PORT):
         self.websites = websites
+        self.port = port
 
     def _get_cert_info(self, website):
         try:
             context = ssl.create_default_context()
             conn = context.wrap_socket(socket.socket(socket.AF_INET), server_hostname=website)
-            conn.connect((website, 443))
+            conn.connect((website, self.port))
             cert = conn.getpeercert()
             conn.close()
             cert_not_after = datetime.strptime(cert['notAfter'], "%b %d %H:%M:%S %Y %Z")
@@ -56,9 +74,9 @@ def clear_screen():
     os.system("cls")
   else:
     os.system("clear")
-      
+
 def main():
-    websites = ["eval.testdom.com", "sploitus.com", "exploit-db.com", "vscode.dev", "perplexity.ai"]
+    websites = target_sites()
     clear_screen()
     ssl_checker = GetSSL(websites)
     ssl_checker.check_ssl()
