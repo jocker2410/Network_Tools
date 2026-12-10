@@ -1,0 +1,5 @@
+# Dependencies of the scripts in this directory.
+# The plain 'requests' package does not support socks5 proxies, the [socks]
+# extra pulls in PySocks which is required for the Tor proxy.
+requests[socks]>=2.31.0
+colorama>=0.4.6
