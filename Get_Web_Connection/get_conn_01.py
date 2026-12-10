@@ -3,6 +3,20 @@ import urllib.request
 import urllib.error
 from colorama import Fore, Style
 
+# --- Configuration -------------------------------------------------------
+# The monitored hosts are read from the environment so that no target is
+# hardcoded in the source code. The default keeps the previous behaviour.
+# Comma separated list of hosts (optionally with a path) to poll.
+MONITOR_URLS = os.environ.get(
+    "MONITOR_URLS",
+    "exploit-db.com,example.com/404,yandex.ru,sploitus.com",
+)
+
+
+def target_urls():
+    """Return the configured list of hosts as a list of strings."""
+    return [url.strip() for url in MONITOR_URLS.split(",") if url.strip()]
+
 
 def _close():
     try:
@@ -86,7 +100,7 @@ def write_status(url, msg):
 
 def main():
 
-    urls = ['exploit-db.com', 'example.com/404', 'yandex.ru', 'sploitus.com']
+    urls = target_urls()
     while True:
         for url in urls:
             uptime(url)

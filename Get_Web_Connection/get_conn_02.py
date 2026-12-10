@@ -1,6 +1,21 @@
 import os, time, keyboard, requests
 from colorama import Fore, Style
 
+# --- Configuration -------------------------------------------------------
+# The monitored hosts are read from the environment so that no target is
+# hardcoded in the source code. The default keeps the previous behaviour.
+# Comma separated list of hosts (optionally with a path) to poll.
+MONITOR_URLS = os.environ.get(
+    "MONITOR_URLS",
+    "exploit-db.com,example.com/404,yandex.ru,sploitus.com",
+)
+
+
+def target_urls():
+    """Return the configured list of hosts as a list of strings."""
+    return [url.strip() for url in MONITOR_URLS.split(",") if url.strip()]
+
+
 def _close():
     try:
         if keyboard.is_pressed('ctrl') and keyboard.is_pressed('q'):
@@ -36,11 +51,11 @@ def response_handling(url, response):
         print(Fore.YELLOW, msg)
         write_status(url, msg)
     elif response.status_code >= 400 and response.status_code < 500:
-        msg = f"{timestamp}\tClient error: {response.status_code}\tURL: {url}\n"
+        msg = f"{timestamp}\tClient error:\t{response.status_code}\tURL: {url}\n"
         print(Fore.RED, msg)
         write_status(url, msg)
     else:
-        msg = f"{timestamp}\tServer error: {response.status_code}\tURL: {url}\n"
+        msg = f"{timestamp}\tServer error:\t{response.status_code}\tURL: {url}\n"
         print(Fore.RED, msg)
         write_status(url, msg)
 
@@ -69,7 +84,7 @@ def write_status(url, msg):
         f.write(msg)
 
 def main():
-    urls = ['exploit-db.com', 'example.com/404', 'yandex.ru', 'sploitus.com']
+    urls = target_urls()
     while True:
         for url in urls:
             uptime(url)
