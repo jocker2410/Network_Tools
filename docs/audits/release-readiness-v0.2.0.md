@@ -159,8 +159,10 @@ commits, no leaks, exit code 0.
 | `7d6ea2b` | pull request, `49613721461` | PASS - 14 of 14 jobs green |
 | `4407525` | push, `49614479422` | PASS - 14 of 14 jobs green |
 | `4407525` | pull request, `49614494420` | PASS - 14 of 14 jobs green |
+| `43773d4` | push, `49615428141` | PASS - 14 of 14 jobs green |
+| `43773d4` | pull request, `49615441657` | PASS - 14 of 14 jobs green |
 
-`4407525` is the head of the branch and carries the audited state, including
+`43773d4` is the head of the branch and carries the audited state, including
 this report.
 
 The job list of both runs: lint (ruff), type check (mypy), dependency integrity
@@ -221,7 +223,7 @@ covered now, they are the reason why `modules/tls.py` reached 100 percent.
 | Publication branch | `feature/toolkit-v0.2.0` |
 | Base of the branch | `cf43f24`, the commit that was published before the audit |
 | Commits added by the audit | 14 thematic commits |
-| Audited toolkit state | `7d6ea2b`, the commit that carries the corrected pipeline and the corrected test |
+| Audited toolkit state | `7d6ea2b`, the commit that carries the corrected pipeline and the corrected test; `43773d4` is the head of the branch and adds this report |
 | Product branch | `main` at `e037bd8`, unchanged |
 | Local safety branch | `backup/pre-publication-2026-12-15` at `37fff79` in the development copy, not published |
 | Push | the feature branch was pushed as a fast forward, no force push was used, `main` was not touched |
