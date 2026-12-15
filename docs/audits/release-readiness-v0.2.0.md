@@ -157,6 +157,11 @@ commits, no leaks, exit code 0.
 |---|---|---|
 | `7d6ea2b` | push, `49613707465` | PASS - 14 of 14 jobs green, including the secret scan and all eight test jobs |
 | `7d6ea2b` | pull request, `49613721461` | PASS - 14 of 14 jobs green |
+| `4407525` | push, `49614479422` | PASS - 14 of 14 jobs green |
+| `4407525` | pull request, `49614494420` | PASS - 14 of 14 jobs green |
+
+`4407525` is the head of the branch and carries the audited state, including
+this report.
 
 The job list of both runs: lint (ruff), type check (mypy), dependency integrity
 and security audit, secret scan, build, validate and install on Ubuntu and on
@@ -215,8 +220,8 @@ covered now, they are the reason why `modules/tls.py` reached 100 percent.
 |---|---|
 | Publication branch | `feature/toolkit-v0.2.0` |
 | Base of the branch | `cf43f24`, the commit that was published before the audit |
-| Commits added by the audit | 12 thematic commits |
-| Head of the branch | `7d6ea2b` |
+| Commits added by the audit | 14 thematic commits |
+| Audited toolkit state | `7d6ea2b`, the commit that carries the corrected pipeline and the corrected test |
 | Product branch | `main` at `e037bd8`, unchanged |
 | Local safety branch | `backup/pre-publication-2026-12-15` at `37fff79` in the development copy, not published |
 | Push | the feature branch was pushed as a fast forward, no force push was used, `main` was not touched |
@@ -240,8 +245,9 @@ covered now, they are the reason why `modules/tls.py` reached 100 percent.
 | `test: raise the coverage to the project target` | `tests/` |
 | `fix(ci): provide the complete history to the secret scan` | `.github/workflows/ci.yml` |
 | `fix(test): isolate the interface test from the host resolver` | `tests/unit/test_interfaces.py` |
+| `docs(audit): record the CI verification results` | this report, including the result of the complete pipeline |
 
-The last two commits were created after the first run of the pipeline exposed
+The last four commits were created after the first run of the pipeline exposed
 the two defects of section 6.1. They were added to the end of the series, so
 the published history of the first ten commits stayed unchanged and the push
 remained a fast forward.
@@ -255,8 +261,8 @@ quality gate is enforced by the CI.
 
 The first run of the pipeline exposed two defects, both of them in the
 pipeline itself and not in the toolkit. They were corrected, and the complete
-pipeline passed for the current head `7d6ea2b` in both the push run and the
-pull request run, 14 of 14 jobs each.
+pipeline passed for the head of the branch in both the push run and the pull
+request run, 14 of 14 jobs each.
 
 **RELEASE READY** for the merge of the pull request and for the publication of
 version 0.2.0.
