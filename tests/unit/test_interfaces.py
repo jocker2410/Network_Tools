@@ -1200,7 +1200,9 @@ def test_analyze_interfaces_reads_the_linux_configuration(
     assert result.summary["up_count"] == 1
 
 
-def test_analyze_interfaces_without_any_information(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_analyze_interfaces_without_any_information(
+    monkeypatch: pytest.MonkeyPatch, fake_files: dict[str, str]
+) -> None:
     monkeypatch.setattr(interfaces.platform, "system", lambda: "Linux")
     monkeypatch.setattr(interfaces.socket, "gethostname", lambda: "empty-host")
     monkeypatch.setattr(interfaces.psutil, "net_if_addrs", lambda: {})
@@ -1210,6 +1212,9 @@ def test_analyze_interfaces_without_any_information(monkeypatch: pytest.MonkeyPa
         "_run_command",
         lambda args, timeout=20.0: (None, f"'{args[0]}' is not installed"),
     )
+    # The resolver configuration is read from a file on Linux. The file must
+    # be missing as well, otherwise the test would depend on the host.
+    assert "/etc/resolv.conf" not in fake_files
 
     report, result = interfaces.analyze_interfaces()
 
