@@ -15,6 +15,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 from network_tools.core.models import CheckResult, Confidence, Severity, Status, ToolResult
+from network_tools.core.redaction import redact_text
 
 try:  # pragma: no cover - import guard
     from rich.console import Console
@@ -81,10 +82,12 @@ class Renderer:
     # primitives
     # ------------------------------------------------------------------
     def _print(self, text: str = "") -> None:
+        """Print a line after removing any credential it contains."""
+        safe = redact_text(text)
         if self._console is not None:
-            self._console.print(text)
+            self._console.print(safe)
         else:
-            print(text)
+            print(safe)
 
     def rule(self, title: str = "") -> None:
         """Draw a horizontal rule, optionally with a title."""

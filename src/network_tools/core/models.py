@@ -17,6 +17,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
+from network_tools.core.redaction import redact_mapping, redact_text
 from network_tools.core.utils import json_safe, utc_now
 
 __all__ = [
@@ -130,15 +131,19 @@ class CheckResult:
         return self.status in (Status.ERROR, Status.WARNING)
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON serialisable representation."""
+        """Return a JSON serialisable representation.
+
+        The message and the details are redacted, so that a credential can
+        never end up in an exported report.
+        """
         return {
-            "name": self.name,
+            "name": redact_text(self.name),
             "status": self.status.value,
             "severity": self.severity.value,
             "confidence": self.confidence.value,
-            "message": self.message,
-            "details": json_safe(self.details),
-            "recommendation": self.recommendation,
+            "message": redact_text(self.message),
+            "details": redact_mapping(json_safe(self.details)),
+            "recommendation": redact_text(self.recommendation),
             "duration_ms": self.duration_ms,
         }
 
@@ -171,14 +176,18 @@ class ToolResult:
         return not self.failed_checks
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON serialisable representation of the whole result."""
+        """Return a JSON serialisable representation of the whole result.
+
+        Every value that leaves the process is redacted here. The live objects
+        keep the original values so that the tool can still work with them.
+        """
         return {
             "tool": self.tool,
-            "target": self.target,
+            "target": redact_text(self.target),
             "generated_at": json_safe(self.generated_at),
             "ok": self.ok,
-            "error": self.error,
-            "summary": json_safe(self.summary),
-            "data": json_safe(self.data),
+            "error": redact_text(self.error),
+            "summary": redact_mapping(json_safe(self.summary)),
+            "data": redact_mapping(json_safe(self.data)),
             "checks": [check.to_dict() for check in self.checks],
         }

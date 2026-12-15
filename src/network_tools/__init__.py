@@ -9,7 +9,7 @@ The package is structured in layers:
 
 ``core``
     Cross-cutting building blocks: exceptions, models, validation, configuration,
-    logging and terminal rendering.
+    logging, redaction and terminal rendering.
 ``modules``
     One module per diagnostic domain (TLS, HTTP, TCP, DNS, proxy, interfaces,
     ARP, discovery, firewall, subnet).

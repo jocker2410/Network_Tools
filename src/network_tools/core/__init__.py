@@ -35,6 +35,15 @@ from network_tools.core.models import (
     ToolResult,
 )
 from network_tools.core.output import Renderer
+from network_tools.core.redaction import (
+    REDACTED,
+    redact_headers,
+    redact_mapping,
+    redact_sequence,
+    redact_text,
+    redact_url,
+    redact_value,
+)
 from network_tools.core.validation import (
     ensure_authorised_targets,
     parse_targets_csv,
@@ -45,6 +54,7 @@ from network_tools.core.validation import (
 )
 
 __all__ = [
+    "REDACTED",
     "AuthorizationError",
     "CheckResult",
     "Confidence",
@@ -69,6 +79,12 @@ __all__ = [
     "load_firewall_matrix",
     "load_monitor_config",
     "parse_targets_csv",
+    "redact_headers",
+    "redact_mapping",
+    "redact_sequence",
+    "redact_text",
+    "redact_url",
+    "redact_value",
     "setup_logging",
     "validate_host",
     "validate_port",
