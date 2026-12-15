@@ -82,6 +82,8 @@ lost during the migration.
 | F17 | P2 | The CI matrix did not contain Python 3.14 and had no separate CLI smoke test | Matrix 3.11 - 3.14 on Ubuntu and Windows, explicit CLI smoke test step | PASS |
 | F18 | P2 | The documentation described the legacy script folders and the old dependency layout | README, ROADMAP, CHANGELOG, installation and architecture updated, migration guide added, sample outputs marked as synthetic | PASS |
 | F19 | P2 | The dependency management was duplicated in per folder `requirements.txt` files | All dependencies are managed in `pyproject.toml`, the per folder files were removed | PASS |
+| F20 | P0 | The secret scan aborted on every run with `fatal: ambiguous argument '<base>^..<head>': unknown revision`. The checkout fetched a single commit only, so the parent revision of the base commit did not exist | The secret scan job fetches the complete history (`fetch-depth: 0`) and the job scope grants `security-events: write` and `pull-requests: write` for the report upload and the pull request annotation | PASS |
+| F21 | P1 | The test that verifies the behaviour without any interface information read the resolver configuration from the real file system. On a Linux host with a resolver configuration the warning about the missing name server was not raised | The test serves the file system from a fixture, so the result no longer depends on the host | PASS |
 
 ## 4. Removed files
 
@@ -130,10 +132,41 @@ All checks were executed in the publication working copy
 | Exit codes | `nettools discovery` without a target, `nettools subnet ... --json` | PASS - 2 for the invalid input, 0 for the successful run |
 | Workflow syntax | YAML parse of both workflows and both issue templates | PASS - after the correction of the checksum step in the release workflow |
 | Offline capability | every test file reviewed for outbound connections | PASS - the DNS resolver, the DNS query and the system resolver are mocked, the nmap scan is faked, the integration tests bind to 127.0.0.1 |
-| Secret scan | pattern scan of the complete publish set plus the CI secret scan | PASS - only false positives (the patterns of the `.gitignore` itself, the public root servers of the DNS trace, the documentation ranges) |
+| Secret scan | `gitleaks detect` over the complete history and the working tree, gitleaks 8.24.3 | PASS - 45 commits scanned, no leaks found, exit code 0 |
+| Secret scan in the CI | `gitleaks/gitleaks-action@v2` on the pushed commit | PASS - the scan resolves the commit range and reports no leak |
+
+### 6.1 Continuous integration
+
+The workflow runs for every push to `main` and to a feature branch, for every
+pull request against `main` and on manual request. The matrix covers Ubuntu
+and Windows with Python 3.11, 3.12, 3.13 and 3.14.
+
+The first run of the pipeline on the audited commit `4933cf3` failed in two
+places. Both defects were located in the job logs and corrected:
+
+| Failing job | Symptom in the log | Cause | Correction |
+|---|---|---|---|
+| Secret scan (2 runs) | `fatal: ambiguous argument '00c6cc7^..4933cf3': unknown revision or path not in the working tree` | The checkout fetched a single commit, so the parent of the base commit was missing | `fetch-depth: 0` and the permissions for the report upload and the pull request annotation |
+| Test (Ubuntu, 4 versions) | `test_analyze_interfaces_without_any_information` failed, the warning about the missing name server was not raised | The test read the resolver configuration of the runner host | The test now serves the file system from a fixture |
+
+No secret was found in either run. The scan aborted before it evaluated the
+content, which the local reproduction with gitleaks 8.24.3 confirmed: 45
+commits, no leaks, exit code 0.
+
+| Commit | Run | Result |
+|---|---|---|
+| `7d6ea2b` | push, `49613707465` | PASS - 14 of 14 jobs green, including the secret scan and all eight test jobs |
+| `7d6ea2b` | pull request, `49613721461` | PASS - 14 of 14 jobs green |
+
+The job list of both runs: lint (ruff), type check (mypy), dependency integrity
+and security audit, secret scan, build, validate and install on Ubuntu and on
+Windows, and the test suite on Ubuntu and on Windows with Python 3.11, 3.12,
+3.13 and 3.14.
+
+The secret scan of the push run reported `2 commits scanned`, `no leaks found`
+and `No leaks detected`.
 
 ## 7. Coverage per module
-
 Statements and branches, measured with `pytest --cov=network_tools --cov-branch`.
 Sixteen modules are at 100 percent and are therefore not listed.
 
@@ -182,11 +215,12 @@ covered now, they are the reason why `modules/tls.py` reached 100 percent.
 |---|---|
 | Publication branch | `feature/toolkit-v0.2.0` |
 | Base of the branch | `cf43f24`, the commit that was published before the audit |
-| Commits added by the audit | 10 thematic commits |
+| Commits added by the audit | 12 thematic commits |
+| Head of the branch | `7d6ea2b` |
 | Product branch | `main` at `e037bd8`, unchanged |
 | Local safety branch | `backup/pre-publication-2026-12-15` at `37fff79` in the development copy, not published |
-| Push | the feature branch was pushed, no force push was used, `main` was not touched |
-| Merge | not performed, a draft pull request against `main` exists |
+| Push | the feature branch was pushed as a fast forward, no force push was used, `main` was not touched |
+| Merge | not performed, a draft pull request against `main` exists: <https://github.com/jocker2410/Network_Tools/pull/1> |
 | Release tag | not created |
 | PyPI publication | not performed, the job was removed from the workflow |
 
@@ -204,6 +238,13 @@ covered now, they are the reason why `modules/tls.py` reached 100 percent.
 | `ci: harden the pipelines and the repository hygiene` | both workflows, the issue and pull request templates, `.gitignore`, `.gitattributes` |
 | `docs: align the documentation with the implemented scope` | README, CHANGELOG, ROADMAP, CONTRIBUTING, SECURITY, `docs/` |
 | `test: raise the coverage to the project target` | `tests/` |
+| `fix(ci): provide the complete history to the secret scan` | `.github/workflows/ci.yml` |
+| `fix(test): isolate the interface test from the host resolver` | `tests/unit/test_interfaces.py` |
+
+The last two commits were created after the first run of the pipeline exposed
+the two defects of section 6.1. They were added to the end of the series, so
+the published history of the first ten commits stayed unchanged and the push
+remained a fast forward.
 
 ## 9. Conclusion
 
@@ -211,6 +252,11 @@ Every mandatory check of the audit was executed and passed. The security
 findings of the earlier phase are closed, the structure matches the target
 layout, no runtime data of a customer environment is part of the tree, and the
 quality gate is enforced by the CI.
+
+The first run of the pipeline exposed two defects, both of them in the
+pipeline itself and not in the toolkit. They were corrected, and the complete
+pipeline passed for the current head `7d6ea2b` in both the push run and the
+pull request run, 14 of 14 jobs each.
 
 **RELEASE READY** for the merge of the pull request and for the publication of
 version 0.2.0.
