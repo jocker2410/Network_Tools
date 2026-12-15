@@ -24,8 +24,9 @@ report can be used as evidence in a change ticket.
 | Version | 0.2.0 |
 | Python | 3.11 - 3.14 |
 | License | MIT |
-| Tests | 117 unit and integration tests, no network access required |
-| CI | ruff, mypy, pytest on Ubuntu and Windows, dependency and secret scanning |
+| Tests | 898 unit and integration tests, no network access required |
+| Coverage | 98 percent of statements and branches, enforced by the CI gate |
+| CI | ruff, ruff format, mypy, pytest with coverage on Ubuntu and Windows, dependency and secret scanning |
 
 ---
 
@@ -69,10 +70,16 @@ nettools --help
 | `nettools firewall` | Firewall release matrix verification | Reproducible check after a rule change or a segmentation project |
 | `nettools subnet` | Subnet and IP calculator | Planning a segmentation, wildcard masks, address arithmetic |
 | `nettools diagnose` | Complete troubleshooting workflow | First contact with a problem: which layer fails? |
+| `nettools version` | Version and environment information | Reproducible bug reports, "works for me" questions |
 
 ---
 
 ## Quick start
+
+> **Note on the examples below:** every output in this section is a *synthetic
+> example*. The addresses, host names, fingerprints and timings were chosen for
+> illustration and do not describe a real system. The tool never queries a
+> third party system without an explicitly named target.
 
 ### TLS certificate analysis
 
@@ -117,6 +124,26 @@ HTTP connection diagnosis - https://app.example.com
   OK  Time to first byte  84.2 ms
 ```
 
+The phase timings are measured over a **single connection**, so that the
+reported DNS, TCP, TLS, server and download times add up to the total without
+counting a second resolution. With `--proxy` the tool measures the direct path
+and the proxied path separately and compares them:
+
+```bash
+nettools http https://app.example.com --proxy http://proxy.example.com:3128
+```
+
+The comparison reports whether the status code or the server differs, whether
+the proxy was used at all and how much latency the proxy path adds.
+
+The response body is **not** part of the output by default, because a body
+preview can contain personal data or session content. A preview has to be
+requested explicitly:
+
+```bash
+nettools http https://app.example.com --body-preview 500
+```
+
 ### Service availability monitoring
 
 ```bash
@@ -153,6 +180,23 @@ RDP/3389    DENY      OPEN      FAIL
 but it does not prove that the firewall is the cause. It has to be confirmed
 with the firewall logs or from a second measurement point.
 
+The matrix expresses that confirmation. A rule with `confirmed: true` states
+that the block was verified - then a refused or filtered port is a `PASS`:
+
+```yaml
+# configs/examples/firewall_rules.yaml
+rules:
+  - name: SSH from the office
+    host: 192.0.2.10
+    port: 22
+    protocol: tcp
+    expected: deny
+    confirmed: false   # the block has not been verified yet
+```
+
+Without that flag an expected deny with a closed port stays `UNKNOWN`, because
+a service that is simply switched off looks exactly like a blocked port.
+
 ### Complete troubleshooting workflow
 
 ```bash
@@ -167,6 +211,43 @@ Network health check - app.example.com:443
   OK   TLS validation                handshake successful (TLSv1.3)
   OK   HTTP application check        the application answered with 200
 ```
+
+The workflow can be steered without touching the port number. `--no-tls` and
+`--no-http` switch the application layers off, and the gateway check only
+performs the additional management port probes when they are requested:
+
+```bash
+nettools diagnose app.example.com --port 443 --no-http --gateway-probes
+```
+
+The gateway check itself uses an ICMP echo request, because that is the only
+measurement that proves that the first hop is reachable. A closed management
+port on the gateway proves nothing, which is why the port probes are optional.
+
+---
+
+## Security and data protection
+
+A diagnostic tool works with material that must not leave the environment.
+The toolkit therefore handles credentials in exactly one place, the redaction
+component in `network_tools.core.redaction`:
+
+* `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` headers
+  are masked, including the `Bearer`, `Basic` and `Digest` schemes.
+* API tokens, session identifiers and password fields are masked in free
+  text, in log messages and in exception messages.
+* Proxy credentials in a URL are replaced by a placeholder, and secret query
+  parameters (`token`, `api_key`, `password`, `signature`, ...) lose their
+  value.
+* The redaction runs before the terminal output, before the log file and
+  before every export. A credential therefore never reaches a report.
+
+The response body of an HTTP request is not part of the output unless
+`--body-preview` asks for it explicitly.
+
+The repository itself is protected as well: `.gitignore` excludes credentials,
+certificates, cookies, packet captures, inventories and runtime state, and the
+CI pipeline scans every commit for secrets.
 
 ---
 
@@ -191,24 +272,86 @@ nettools tls example.com --json report.json --csv report.csv --html report.html
 Network_Tools/
 ├── src/network_tools/
 │   ├── cli.py                 unified command line interface
-│   ├── core/                  exceptions, models, validation, config, output
+│   ├── core/                  exceptions, models, validation, config, output,
+│   │                          logging, redaction
 │   ├── modules/               tls, http, tcp, dns, proxy, interfaces, arp,
 │   │                          discovery, firewall, subnet
 │   ├── diagnostics/           health_check workflow
 │   └── reporting/             JSON, CSV and HTML export
 ├── tests/                     unit and integration tests
 ├── configs/examples/          firewall matrix, monitor targets, TLS target list
-├── docs/                      architecture, installation, troubleshooting guides
-├── SSL/SSL_Check.py           compatibility wrapper for the TLS analyzer
-├── Get_Web_Connection/        compatibility wrappers for the HTTP diagnostics
-├── Network_Monitor/           compatibility wrappers for the monitor and discovery
-├── Use_Proxy/                 compatibility wrapper for the proxy diagnostics
-└── ARP_Scanner/               compatibility wrapper for the neighbour monitor
+├── docs/                      architecture, installation, migration, troubleshooting
+├── .github/                   workflows, issue and pull request templates
+├── pyproject.toml             dependencies, packaging and tool configuration
+└── .gitattributes             line ending and file type rules
 ```
 
-The scripts in the original folders are kept as thin wrappers so that existing
-automations keep working. They all carry the same file header and delegate to
-the package, which means the logic exists exactly once.
+The original script folders were removed with this version. Every script is
+replaced by a command of the unified interface, and the mapping from the old
+script to the new command is documented in
+[docs/migration.md](docs/migration.md).
+
+---
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Every check passed |
+| `1` | At least one check reported a warning or an error |
+| `2` | The input was invalid (missing target, malformed URL, invalid matrix) |
+| `130` | The run was interrupted with `Ctrl+C` |
+
+The exit code is the contract for an automation: `0` means the measurement
+passed, `1` means it did not, and `2` means the request itself was wrong. A
+result that is inconclusive does not change the exit code, because an
+inconclusive measurement is not a failure.
+
+---
+
+## Platform and permissions
+
+| Requirement | Windows | Linux | macOS |
+|---|---|---|---|
+| Python 3.11 - 3.14 | yes | yes | yes |
+| Administrator rights | not required for the TCP, HTTP, TLS, DNS and subnet tools | not required | not required |
+| `nmap` binary for `nettools discovery` | optional | required for the scan | required for the scan |
+| Raw sockets for a true ICMP echo | not required, the system `ping` is used | the system `ping` is used | the system `ping` is used |
+| Reading the neighbour table (`nettools arp`) | works without elevated rights | works without elevated rights | works without elevated rights |
+
+The toolkit never asks for elevated rights. The ICMP echo request is sent with
+the `ping` command of the operating system, which does not need a raw socket
+and therefore does not need administrator rights. The nmap scan needs the
+`nmap` binary; a SYN scan needs elevated rights, a host discovery scan does
+not.
+
+---
+
+## Optional dependencies
+
+| Extra | Installs | Needed for |
+|---|---|---|
+| `socks` | `httpx[socks]` | `nettools proxy` against a SOCKS5 proxy |
+| `discovery` | `python-nmap` | `nettools discovery` |
+| `pcap` | `scapy` | packet analysis in a future release |
+| `dev` | pytest, pytest-cov, ruff, mypy, build, twine | development and CI |
+
+---
+
+## Known limitations
+
+* The `dns` trace is a simplified delegation walk, not a full DNS trace. It
+  uses the public root servers and is therefore not available in a network
+  that blocks them.
+* The `arp` module reads the neighbour table of the operating system. It
+  shows what the host has learned, it does not send ARP packets itself.
+* The UDP probes of the firewall tester cannot distinguish a filtered port
+  from a silent service. A UDP rule is therefore always reported as
+  `UNKNOWN` unless the service answers.
+* `nettools discovery` depends on the `nmap` binary. Without it the command
+  reports that the scanner is unavailable instead of failing silently.
+* The gateway check proves that the first hop answers an ICMP echo request.
+  It cannot tell a filtered ICMP from a silent device.
 
 ---
 
@@ -219,16 +362,28 @@ ruff check .              # linting
 ruff format --check .     # formatting
 mypy src/network_tools    # static type checking
 pytest -q                 # test suite
+pytest --cov=network_tools --cov-branch --cov-report=term-missing   # with coverage
 ```
+
+The suite holds 898 tests and reaches 98 percent of statements and branches.
+The CI fails the build when the coverage falls below the target of 80 percent.
 
 The test suite never contacts the internet. The integration tests start local
 HTTP and TLS services - including a TLS server with a self signed certificate -
-so that the behaviour can be verified reproducibly and offline.
+so that the behaviour can be verified reproducibly and offline. Tests that
+would need a reachable external system are marked with `live` and are not part
+of the default suite:
 
-The CI pipeline runs the same checks on Ubuntu and Windows and additionally
-verifies that the dependencies resolve, that the package can be built and that
-the resulting wheel installs. A failing dependency resolution fails the build
-instead of being skipped.
+```bash
+pytest -m live            # optional, needs an authorised target
+```
+
+The CI pipeline runs the same checks on Ubuntu and Windows with Python 3.11
+to 3.14 and additionally verifies that the dependencies resolve, that the
+dependencies are free of known vulnerabilities, that no secret is in the
+repository, that the package can be built, that the resulting wheel installs
+and that the command line interface starts. A failing dependency resolution
+fails the build instead of being skipped.
 
 ---
 
@@ -236,10 +391,12 @@ instead of being skipped.
 
 * [Installation](docs/installation.md)
 * [Architecture](docs/architecture.md)
+* [Migration from the original scripts](docs/migration.md)
 * [Troubleshooting guides](docs/troubleshooting/)
 * [Contributing](CONTRIBUTING.md)
 * [Security policy](SECURITY.md)
 * [Roadmap](ROADMAP.md)
+* [Release readiness audit v0.2.0](docs/audits/release-readiness-v0.2.0.md)
 
 ---
 

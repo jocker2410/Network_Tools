@@ -5,10 +5,11 @@ This document explains how the toolkit is structured and why.
 ## Design principles
 
 1. **One implementation, many entry points.**
-   The logic lives in `src/network_tools/`. The legacy scripts in `SSL/`,
-   `Get_Web_Connection/`, `Network_Monitor/`, `Use_Proxy/` and `ARP_Scanner/`
-   are thin wrappers that delegate to the package. A fix therefore reaches
-   every entry point at once.
+   The logic lives in `src/network_tools/`. The command line interface, the
+   reporting layer and the library API use the same modules, so a fix reaches
+   every entry point at once. The script folders of the first releases were
+   removed with version 0.2.0; [migration.md](migration.md) maps every old
+   script to its new command.
 
 2. **The business logic is separated from the interface.**
    Every module returns data structures. The CLI renders them, the reporting

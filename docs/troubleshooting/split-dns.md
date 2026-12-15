@@ -8,7 +8,7 @@ management network.
 
 ```bash
 nettools dns app.example.com
-nettools dns app.example.com --server 10.0.0.53 --server 10.0.1.53
+nettools dns app.example.com --server 192.0.2.53 --server 198.51.100.53
 ```
 
 The second command queries several resolvers separately and reports the
@@ -51,7 +51,7 @@ exactly what split DNS means - but the client has to use the right one.
 nettools interfaces
 
 # What does the internal resolver answer?
-nettools dns app.example.com --server 10.0.0.53 --trace
+nettools dns app.example.com --server 192.0.2.53 --trace
 
 # Is the route to the target correct?
 nettools diagnose app.example.com --port 443

@@ -43,7 +43,8 @@ nettools --help
 pip install -e ".[dev]"
 ```
 
-This adds `pytest`, `pytest-asyncio`, `ruff` and `mypy`.
+This adds `pytest`, `pytest-asyncio`, `pytest-cov`, `ruff`, `mypy`, `build`
+and `twine`.
 
 ## Optional extras
 
@@ -95,18 +96,19 @@ $env:PYTHONPATH = "src"
 python -m network_tools tls example.com
 ```
 
-## Running the legacy scripts
+## The original scripts
 
-The scripts in the original folders work from a clone without installing the
-package, they add the `src` directory to the import path themselves:
+The script folders of the first releases were removed with version 0.2.0.
+Every script is replaced by a command of the unified interface, and
+[docs/migration.md](migration.md) maps each old script to its new command.
 
 ```bash
-python SSL/SSL_Check.py firewall.example.com --port 443
-python Get_Web_Connection/get_conn_01.py https://example.com
-python Network_Monitor/Online_Status/check_online_status.py 192.0.2.10:22
-python Network_Monitor/nmap/ex01.py 192.0.2.0/24
-python Use_Proxy/request_site.py https://example.com --proxy http://proxy:3128
-python ARP_Scanner/arp_moni.py --state-file neighbors.json
+nettools tls firewall.example.com --port 443
+nettools http https://example.com
+nettools tcp 192.0.2.10 --port 22
+nettools discovery --target 192.0.2.0/24
+nettools proxy https://example.com --proxy http://proxy:3128
+nettools arp --state-file neighbors.json
 ```
 
 ## Troubleshooting the installation

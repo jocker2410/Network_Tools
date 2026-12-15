@@ -6,6 +6,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Nothing yet. The next version is planned for the routing, traceroute and MTU
+analysers.
+
 ## [0.2.0] - 2026-12-15
 
 The repository was restructured from a collection of standalone scripts into a
@@ -15,7 +18,7 @@ professional, installable troubleshooting toolkit.
 
 - **Unified command line interface** (`nettools`) with a subcommand per tool:
   `tls`, `http`, `tcp`, `monitor`, `dns`, `proxy`, `interfaces`, `arp`,
-  `discovery`, `firewall`, `subnet`, `diagnose`.
+  `discovery`, `firewall`, `subnet`, `diagnose`, `version`.
 - **TLS certificate analyzer**: subject, issuer, SAN, chain validation,
   hostname verification, negotiated TLS version and cipher, SHA-256 and SPKI
   fingerprints, expiry thresholds, IPv4 and IPv6, custom CA bundles, CSV
@@ -38,8 +41,8 @@ professional, installable troubleshooting toolkit.
   TLS services; the suite never requires network access.
 - **Continuous integration** with ruff, mypy and pytest on Ubuntu and Windows,
   dependency integrity check, build check and secret scanning.
-- **Documentation**: architecture, installation and four troubleshooting
-  guides.
+- **Documentation**: architecture, installation, migration guide, release
+  readiness audit and four troubleshooting guides.
 
 ### Changed
 
@@ -58,6 +61,32 @@ professional, installable troubleshooting toolkit.
 - `ARP_Scanner/arp_moni.py` detects disappeared hosts, keeps first and last
   seen timestamps and reports a corrupted state file instead of silently
   starting with an empty table.
+- The HTTP diagnostic separates the direct and the proxied measurement and
+  compares both paths. The phase timings are now derived from the connection
+  trace of a single connection, so that the reported times add up to the total
+  without a second name resolution being counted twice.
+- The health check resolves the name with a hard deadline, selects the address
+  family of the resolved address, uses an ICMP echo request for the gateway
+  check and offers the management port probes as an option. The TLS and the
+  HTTP layer are selected explicitly and no longer depend on the port number.
+- The firewall tester classifies an expected deny with a refused or filtered
+  port as `UNKNOWN`, because a closed service looks exactly like a blocked
+  port. A rule with `confirmed: true` turns the same measurement into a
+  `PASS`.
+- The DNS diagnostics compare the resolver with the system resolver per
+  address family, so that a host without an IPv6 path is no longer reported as
+  a split DNS problem.
+- The dependencies are managed centrally in `pyproject.toml`. The per folder
+  `requirements.txt` files are gone.
+
+### Removed
+
+- The legacy script folders `SSL/`, `Get_Web_Connection/`, `Network_Monitor/`,
+  `Use_Proxy/` and `ARP_Scanner/`. Every script is replaced by a command of
+  the unified interface; the mapping is documented in
+  [docs/migration.md](docs/migration.md).
+- The hard coded third party target lists of the original scripts, the endless
+  measurement loop and the dependency on the `keyboard` package.
 
 ### Security
 
@@ -68,6 +97,15 @@ professional, installable troubleshooting toolkit.
 - Proxy credentials are masked in every message and in every export.
 - The nmap integration validates the scan profile and never builds a shell
   command from user input.
+- A central redaction component masks authorization headers, cookies, API
+  tokens, proxy credentials and secret URL parameters in the terminal output,
+  in the log file and in every export.
+- The response body of an HTTP request is not part of the output unless a
+  preview is requested explicitly.
+- `.gitignore` excludes credentials, certificates, cookies, packet captures,
+  inventories, runtime state, reports and build artefacts.
+- The CI pipeline scans every commit for secrets and audits the dependencies
+  for known vulnerabilities.
 
 ## [0.1.0] - 2024-03-24
 

@@ -20,10 +20,13 @@ ruff check .                 # linting
 ruff format --check .        # formatting
 mypy src/network_tools       # static type checking
 pytest -q                    # tests
+pytest --cov=network_tools --cov-branch --cov-report=term-missing   # with coverage
 ```
 
-All four commands have to pass. The CI pipeline runs exactly these checks on
-Ubuntu and on Windows.
+All commands have to pass. The CI pipeline runs exactly these checks on Ubuntu
+and on Windows with Python 3.11 to 3.14, audits the dependencies, scans the
+repository for secrets, builds the package, installs the resulting wheel and
+runs the command line interface as a smoke test.
 
 ## Code conventions
 
@@ -44,6 +47,9 @@ Ubuntu and on Windows.
 * Every network operation has an explicit timeout.
 * New findings carry a `recommendation` and, where the cause is not proven,
   a `confidence` below `CONFIRMED`.
+* Every value that leaves the process as a string goes through
+  `network_tools.core.redaction`, so that a credential cannot reach the
+  terminal, the log file or an export.
 
 ## Adding a new tool
 
@@ -64,6 +70,9 @@ Ubuntu and on Windows.
 * Tests must not contain customer data, real IP addresses or credentials.
   Use the documentation ranges `192.0.2.0/24` and `198.51.100.0/24`.
 * Every bug fix should come with a test that reproduces the bug.
+* A test that needs a reachable external system is marked with `live`. It is
+  not part of the default suite and is only executed on request with
+  `pytest -m live`.
 
 ## Reporting security issues
 
