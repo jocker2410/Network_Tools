@@ -1,54 +1,45 @@
-# Python
+# Byte code and caches
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
 *.py[cod]
 *$py.class
-*.so
-.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Build artefacts
 build/
 dist/
 *.egg-info/
 .eggs/
 
 # Virtual environments
-venv/
 .venv/
+venv/
 env/
-ENV/
 
-# Secrets and local configuration
-.env
-.env.*
-!.env.example
-*.pem
-*.key
-id_rsa*
-
-# Logs
+# Runtime artefacts of the tools
+log/
 *.log
-logs/
+session_log.txt
+session_log.json
+monitor_state.json
+network_state.json
+neighbors.json
+inventory.json
+*.pcap
+*.pcapng
 
-# Test and coverage artifacts
-.pytest_cache/
-.coverage
-.coverage.*
-htmlcov/
-.tox/
+# Reports
+report.json
+report.csv
+report.html
 
-# IDE and editor
+# Editor and OS files
 .idea/
 .vscode/
 *.swp
-*.swo
-*~
-
-# OS
 .DS_Store
 Thumbs.db
-
-# Runtime artifacts of the tools in this repository
-log/
-session_log.txt
-hosts.json

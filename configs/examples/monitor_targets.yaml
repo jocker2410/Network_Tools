@@ -1,0 +1,48 @@
+# Service availability monitor configuration
+#
+#   nettools monitor --config configs/examples/monitor_targets.yaml
+#
+# The monitor records the uptime of every service in the state file, reports
+# every state change and can call a webhook when a service changes its state.
+
+interval: 60
+timeout: 5
+state_file: monitor_state.json
+# webhook: https://monitoring.corp.example/hooks/nettools
+
+targets:
+  - name: FW-01
+    host: fw-01.example.com
+    port: 443
+    protocol: tcp
+    expected: open
+
+  - name: FW-02
+    host: fw-02.example.com
+    port: 443
+    protocol: tcp
+    expected: open
+
+  - name: DNS-01
+    host: dns-01.example.com
+    port: 53
+    protocol: tcp
+    expected: open
+
+  - name: VPN-01
+    host: vpn-01.example.com
+    port: 443
+    protocol: tcp
+    expected: open
+
+  - name: SRV-01
+    host: srv-01.example.com
+    port: 22
+    protocol: tcp
+    expected: open
+
+  - name: SRV-02
+    host: srv-02.example.com
+    port: 3389
+    protocol: tcp
+    expected: open

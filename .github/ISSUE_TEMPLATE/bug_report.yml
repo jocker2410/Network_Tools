@@ -1,0 +1,80 @@
+name: Bug report
+
+description: Report a problem with the network tools toolkit
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a problem.
+        Please do not report customer data, IP addresses of customer systems or
+        credentials. Use the anonymised example ranges (192.0.2.0/24) instead.
+
+  - type: input
+    id: version
+    attributes:
+      label: Toolkit version
+      placeholder: "nettools version"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: command
+    attributes:
+      label: Which command is affected?
+      options:
+        - nettools tls
+        - nettools http
+        - nettools tcp
+        - nettools monitor
+        - nettools dns
+        - nettools proxy
+        - nettools interfaces
+        - nettools arp
+        - nettools discovery
+        - nettools firewall
+        - nettools subnet
+        - nettools diagnose
+        - legacy script
+        - other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the observed behaviour.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can the problem be reproduced?
+      description: The exact command including all parameters.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output and error messages
+      render: shell
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Python version, network device if relevant.
+      placeholder: "Windows 11, Python 3.12, Cisco ASA 9.16"
+    validations:
+      required: true
