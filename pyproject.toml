@@ -53,8 +53,11 @@ pcap = ["scapy>=2.5"]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
+    "pytest-cov>=5.0",
     "ruff>=0.6",
     "mypy>=1.11",
+    "build>=1.2",
+    "twine>=5.1",
 ]
 
 [project.urls]
@@ -78,7 +81,6 @@ network_tools = ["py.typed"]
 line-length = 100
 target-version = "py311"
 src = ["src", "tests"]
-extend-exclude = ["ARP_Scanner/.archive"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "RUF", "D"]
@@ -96,19 +98,6 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["D100", "D101", "D102", "D103", "D104"]
-# The compatibility wrappers add the src directory to the import path before
-# they import the package, which conflicts with the import ordering rules.
-"ARP_Scanner/arp_moni.py" = ["I001"]
-"Get_Web_Connection/get_conn_01.py" = ["I001"]
-"Get_Web_Connection/get_conn_02.py" = ["I001"]
-"Network_Monitor/Online_Status/check_online_status.py" = ["I001"]
-"Network_Monitor/nmap/ex01.py" = ["I001"]
-"Network_Monitor/nmap/ex02.py" = ["I001"]
-"Network_Monitor/nmap/ex03.py" = ["I001"]
-"Network_Monitor/nmap/ex04.py" = ["I001"]
-"SSL/SSL_Check.py" = ["I001"]
-"Use_Proxy/request_site.py" = ["I001"]
-"src/network_tools/modules/legacy.py" = ["D100", "D103"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"
@@ -131,10 +120,13 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+# The default suite is offline: tests that need a reachable network are
+# marked with "live" and are skipped unless they are requested explicitly.
+addopts = "-ra --strict-markers -m 'not live'"
 markers = [
     "integration: tests that bind local sockets or need a running test service",
     "network: tests that require outbound network access",
+    "live: optional tests against a real target; excluded from the default suite",
 ]
 filterwarnings = ["ignore::DeprecationWarning"]
 
@@ -145,3 +137,11 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+# The project target is 80 percent of statements and branches. The gate is
+# enforced, so that a change cannot lower the coverage unnoticed.
+fail_under = 80
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]
