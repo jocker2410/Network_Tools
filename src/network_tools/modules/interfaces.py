@@ -520,6 +520,9 @@ def _ifconfig_interfaces() -> tuple[list[InterfaceInfo], list[str]]:
             if "flags=" in line:
                 flags = line.split("flags=", 1)[1].split(">", 1)[0].upper()
                 current.is_up = "UP" in flags.split(",")
+            # The MTU stands in the header line of the adapter.
+            if " mtu " in line:
+                current.mtu = _as_int(line.split(" mtu ", 1)[1].split()[0])
             continue
         if current is None:
             continue
@@ -683,6 +686,12 @@ def _windows_dns_ipconfig() -> list[str]:
         stripped = line.strip()
         if stripped.lower().startswith("dns servers"):
             collecting = True
+            # The first server stands in the header line itself, behind the
+            # colon. It must not be dropped.
+            _, _, remainder = stripped.partition(":")
+            candidate = remainder.strip()
+            if candidate and _is_ip(candidate) and candidate not in servers:
+                servers.append(candidate)
             continue
         if not collecting:
             continue
@@ -1073,8 +1082,8 @@ def _adapter_details(
     if system == "Windows":
         return _normalise_adapters(list(snapshot.get("adapters") or []))
     return {
-        name: {"description": "", "virtual": False}
-        for name in _linux_descriptions([info.name for info in interfaces])
+        name: {"description": description, "virtual": False}
+        for name, description in _linux_descriptions([info.name for info in interfaces]).items()
     }
 
 

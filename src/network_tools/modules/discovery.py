@@ -614,7 +614,7 @@ def analyze_discovery(
     if not targets:
         raise ValidationError(
             "No scan target specified. Name the hosts, the network or the address "
-            "range explicitly, for example: nettools discovery 192.168.1.0/24."
+            "range explicitly, for example: nettools discovery --target 192.0.2.0/24."
         )
     profile_key = str(profile).strip().lower()
     if profile_key not in PROFILE_ARGUMENTS:

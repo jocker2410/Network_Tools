@@ -283,8 +283,10 @@ def _parse_netsh_neighbors(text: str) -> list[dict[str, str]]:
         for token in parts[1:]:
             if _is_mac(token):
                 mac = _normalise_mac(token)
-            elif not state:
-                state = token.split("(")[0].strip().lower()
+            elif not state and token.upper() in NEIGHBOR_STATES:
+                # The scope column ("link", "global", "site") can stand in
+                # front of the state when the physical address is missing.
+                state = token.upper()
         entries.append({"ip": parts[0], "mac": mac, "interface": interface, "state": state})
     return entries
 
