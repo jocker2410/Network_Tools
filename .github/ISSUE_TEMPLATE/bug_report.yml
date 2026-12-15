@@ -35,7 +35,7 @@ body:
         - nettools firewall
         - nettools subnet
         - nettools diagnose
-        - legacy script
+        - nettools version
         - other
     validations:
       required: true

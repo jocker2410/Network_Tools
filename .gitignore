@@ -1,4 +1,8 @@
 # Byte code and caches
+#
+# Note: a rule in this file does not remove a file that is already tracked
+# by Git. A file that was committed by mistake stays in the index until it
+# is removed explicitly with "git rm --cached <file>".
 __pycache__/
 *.py[cod]
 *$py.class
@@ -6,8 +10,10 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .coverage
-htmlcov/
+.coverage.*
 coverage.xml
+coverage-summary.json
+htmlcov/
 
 # Build artefacts
 build/
@@ -20,22 +26,103 @@ dist/
 venv/
 env/
 
-# Runtime artefacts of the tools
-log/
-*.log
-session_log.txt
-session_log.json
+# ---------------------------------------------------------------------------
+# Credentials and access data - never publish these
+# ---------------------------------------------------------------------------
+.env
+.env.*
+*.env
+credentials*
+*.credentials
+secrets*
+*.secret
+*.secrets
+*.token
+*_token
+id_rsa*
+id_ed25519*
+.netrc
+.npmrc
+.pypirc
+htpasswd*
+
+# ---------------------------------------------------------------------------
+# Certificates and key material
+# ---------------------------------------------------------------------------
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.cer
+*.der
+*.csr
+*.crt
+*.p7b
+*.p7c
+ca-bundle*
+ca_bundle*
+
+# ---------------------------------------------------------------------------
+# Local configuration and personal overrides
+# ---------------------------------------------------------------------------
+local_config.*
+config.local.*
+*.local.yaml
+*.local.yml
+*.local.json
+*.local.toml
+*.override.yaml
+*.override.yml
+*.conf.local
+.env.local
+.env.*.local
+
+# ---------------------------------------------------------------------------
+# Cookies, session data and captured traffic
+# ---------------------------------------------------------------------------
+*.cookies
+*.cookie
+cookies*.txt
+cookie*.json
+*.har
+tmp/
+Use_Proxy/tmp/
+*.pcap
+*.pcapng
+*.cap
+
+# ---------------------------------------------------------------------------
+# Inventories and runtime state of the tools
+# ---------------------------------------------------------------------------
+hosts.json
+known_hosts.txt
+network_devices.txt
+inventory*.json
+*_inventory.json
 monitor_state.json
 network_state.json
 neighbors.json
-inventory.json
-*.pcap
-*.pcapng
+session_log*
+discovery_state.json
+*_state.json
 
-# Reports
+# ---------------------------------------------------------------------------
+# Logs, reports and other runtime output
+# ---------------------------------------------------------------------------
+*.log
+log/
+logs/
+reports/
 report.json
 report.csv
 report.html
+*.html.json
+*.report.json
+*.report.csv
+*.report.html
+audit-output/
 
 # Editor and OS files
 .idea/
