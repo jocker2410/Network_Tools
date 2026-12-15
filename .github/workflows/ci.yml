@@ -145,9 +145,20 @@ jobs:
   security-scan:
     name: Secret scan
     runs-on: ubuntu-latest
+    permissions:
+      # The action uploads the SARIF report to the code scanning backend and
+      # annotates the pull request. Both need more than the read only default.
+      contents: read
+      security-events: write
+      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # The scan compares the base commit with the current commit. Without
+          # the complete history the parent revision of the base commit cannot
+          # be resolved and the scan aborts with an unknown revision error.
+          fetch-depth: 0
 
       - name: Scan the history and the working tree for secrets
         uses: gitleaks/gitleaks-action@v2
