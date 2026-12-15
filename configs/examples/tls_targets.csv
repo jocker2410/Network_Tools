@@ -1,0 +1,6 @@
+host,port,name,sni
+firewall.example.com,443,Firewall Web Interface,firewall.example.com
+vpn.example.com,443,VPN Portal,vpn.example.com
+reverse-proxy.example.com,8443,Reverse Proxy,reverse-proxy.example.com
+192.0.2.40,443,Appliance by IP,
+internal-pki.example.com,443,Internal CA,

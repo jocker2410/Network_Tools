@@ -1,0 +1,54 @@
+# Firewall change verification matrix
+#
+# Every entry describes one service that is checked after a firewall change.
+# The tool compares the measured result with the expectation and reports
+# PASS, FAIL or UNKNOWN. A timeout alone never proves that the firewall is
+# responsible, such a case is reported as UNKNOWN and has to be confirmed with
+# the firewall logs or from a second measurement point.
+#
+#   nettools firewall --config configs/examples/firewall_rules.yaml
+
+project: Firewall Change Verification
+
+targets:
+  - name: HTTPS/443
+    host: 192.0.2.10
+    protocol: tcp
+    port: 443
+    expected: allow
+
+  - name: MySQL/3306
+    host: 192.0.2.20
+    protocol: tcp
+    port: 3306
+    expected: allow
+
+  - name: SSH/22
+    host: 192.0.2.30
+    protocol: tcp
+    port: 22
+    expected: deny
+
+  - name: RDP/3389
+    host: 192.0.2.30
+    protocol: tcp
+    port: 3389
+    expected: deny
+
+  - name: LDAP/389
+    host: 192.0.2.20
+    protocol: tcp
+    port: 389
+    expected: allow
+
+  - name: SMB/445
+    host: 192.0.2.20
+    protocol: tcp
+    port: 445
+    expected: allow
+
+  - name: DNS/53
+    host: 192.0.2.53
+    protocol: udp
+    port: 53
+    expected: allow

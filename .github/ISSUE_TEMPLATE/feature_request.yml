@@ -1,0 +1,41 @@
+name: Feature request
+
+description: Suggest a new tool or an improvement of an existing one
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which operational problem should the feature solve?
+      description: Describe the situation during a shift, a change or an incident.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should the tool behave? A command line example is welcome.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Which layer does the feature belong to?
+      options:
+        - Application (HTTP, DNS, DHCP, SNMP, Proxy)
+        - Presentation (TLS, certificates, PKI)
+        - Session
+        - Transport (TCP, UDP, service monitoring)
+        - Network (IP, ICMP, routing, MTU)
+        - Data Link (ARP, VLAN, LLDP, 802.1X)
+        - Physical (link status, counters, speed)
+        - Cross cutting (reporting, automation, CI integration)
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

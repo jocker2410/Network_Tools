@@ -1,0 +1,64 @@
+# Line ending and file type rules for the Network_Tools repository.
+#
+# The repository stores every text file with LF line endings. Windows
+# working copies receive CRLF through the checkout filter, so that the
+# files work with editors and tools that expect the native format. The
+# working tree stays unchanged on every platform, and no commit ever
+# contains a mixed line ending.
+#
+# Binary files are marked explicitly so that Git never touches a byte of
+# them, not even for the line ending conversion.
+
+* text=auto
+
+# Source code, configuration and documentation.
+*.py text eol=lf
+*.pyi text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.cfg text eol=lf
+*.ini text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.txt text eol=lf
+*.csv text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+
+# Certificates are text, private keys are treated as binary so that no
+# conversion can modify them.
+*.crt text eol=lf
+*.cer text eol=lf
+*.pem text eol=lf
+*.der binary
+*.key binary
+*.pfx binary
+*.p12 binary
+
+# Scripts that are executed by the Windows command interpreter keep the
+# native line ending.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary content.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.whl binary
+*.so binary
+*.dll binary
+*.exe binary
+*.pcap binary
+*.pcapng binary
+*.har binary

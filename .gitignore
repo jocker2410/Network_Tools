@@ -1,54 +1,132 @@
-# Python
+# Byte code and caches
+#
+# Note: a rule in this file does not remove a file that is already tracked
+# by Git. A file that was committed by mistake stays in the index until it
+# is removed explicitly with "git rm --cached <file>".
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
 *.py[cod]
 *$py.class
-*.so
-.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+coverage-summary.json
+htmlcov/
+
+# Build artefacts
 build/
 dist/
 *.egg-info/
 .eggs/
 
 # Virtual environments
-venv/
 .venv/
+venv/
 env/
-ENV/
 
-# Secrets and local configuration
+# ---------------------------------------------------------------------------
+# Credentials and access data - never publish these
+# ---------------------------------------------------------------------------
 .env
 .env.*
-!.env.example
+*.env
+credentials*
+*.credentials
+secrets*
+*.secret
+*.secrets
+*.token
+*_token
+id_rsa*
+id_ed25519*
+.netrc
+.npmrc
+.pypirc
+htpasswd*
+
+# ---------------------------------------------------------------------------
+# Certificates and key material
+# ---------------------------------------------------------------------------
 *.pem
 *.key
-id_rsa*
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.cer
+*.der
+*.csr
+*.crt
+*.p7b
+*.p7c
+ca-bundle*
+ca_bundle*
 
-# Logs
+# ---------------------------------------------------------------------------
+# Local configuration and personal overrides
+# ---------------------------------------------------------------------------
+local_config.*
+config.local.*
+*.local.yaml
+*.local.yml
+*.local.json
+*.local.toml
+*.override.yaml
+*.override.yml
+*.conf.local
+.env.local
+.env.*.local
+
+# ---------------------------------------------------------------------------
+# Cookies, session data and captured traffic
+# ---------------------------------------------------------------------------
+*.cookies
+*.cookie
+cookies*.txt
+cookie*.json
+*.har
+tmp/
+Use_Proxy/tmp/
+*.pcap
+*.pcapng
+*.cap
+
+# ---------------------------------------------------------------------------
+# Inventories and runtime state of the tools
+# ---------------------------------------------------------------------------
+hosts.json
+known_hosts.txt
+network_devices.txt
+inventory*.json
+*_inventory.json
+monitor_state.json
+network_state.json
+neighbors.json
+session_log*
+discovery_state.json
+*_state.json
+
+# ---------------------------------------------------------------------------
+# Logs, reports and other runtime output
+# ---------------------------------------------------------------------------
 *.log
+log/
 logs/
+reports/
+report.json
+report.csv
+report.html
+*.html.json
+*.report.json
+*.report.csv
+*.report.html
+audit-output/
 
-# Test and coverage artifacts
-.pytest_cache/
-.coverage
-.coverage.*
-htmlcov/
-.tox/
-
-# IDE and editor
+# Editor and OS files
 .idea/
 .vscode/
 *.swp
-*.swo
-*~
-
-# OS
 .DS_Store
 Thumbs.db
-
-# Runtime artifacts of the tools in this repository
-log/
-session_log.txt
-hosts.json
