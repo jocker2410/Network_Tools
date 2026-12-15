@@ -14,10 +14,13 @@ firewall is responsible.
 
 from __future__ import annotations
 
+import concurrent.futures
 import socket
+import subprocess
 import time
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlparse
 
 from network_tools.core.logging import get_logger
 from network_tools.core.models import CheckResult, Confidence, Severity, Status, ToolResult
@@ -130,47 +133,86 @@ def _step_local_configuration(report: HealthReport) -> bool:
     return step.status is not Status.OK
 
 
-def _step_dns(host: str, report: HealthReport, timeout: float) -> bool:
-    """Resolve the target name."""
+def _resolve_with_timeout(host: str, port: int, timeout: float) -> tuple[list[str], str | None]:
+    """Resolve a host name with a hard timeout.
+
+    ``getaddrinfo`` has no timeout of its own and can block for the resolver
+    timeout of the operating system. The call is therefore executed in a
+    worker thread whose result is awaited with a deadline.
+    """
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    try:
+        future = pool.submit(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM)
+        try:
+            infos = future.result(timeout=timeout)
+        except concurrent.futures.TimeoutError:
+            return [], f"the name resolution did not finish within {timeout:g}s"
+        except socket.gaierror as exc:
+            return [], str(exc.strerror or exc)
+        return sorted({str(info[4][0]) for info in infos}), None
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _step_dns(host: str, report: HealthReport, timeout: float) -> tuple[bool, list[str]]:
+    """Resolve the target name.
+
+    Returns the outcome of the step and the list of the resolved addresses.
+    """
     step = HealthCheckStep(name="DNS resolution")
     started = time.perf_counter()
-    try:
-        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
-        addresses = sorted({str(info[4][0]) for info in infos})
-        step.duration_ms = (time.perf_counter() - started) * 1000
+    addresses, failure = _resolve_with_timeout(host, 0, timeout)
+    step.duration_ms = (time.perf_counter() - started) * 1000
+    if failure is None:
         step.detail = f"{host} -> {', '.join(addresses)}"
-    except socket.gaierror as exc:
-        step.duration_ms = (time.perf_counter() - started) * 1000
+    else:
         step.status = Status.ERROR
-        step.error = f"'{host}' could not be resolved: {exc.strerror or exc}"
+        step.error = f"'{host}' could not be resolved: {failure}"
         step.cause = (
             "The name is not known to the configured resolver. Possible causes: a wrong "
-            "hostname, a missing DNS record, split DNS without a matching rule, or a "
-            "resolver that only answers from a specific network zone."
+            "hostname, a missing DNS record, split DNS without a matching rule, a "
+            "resolver that only answers from a specific network zone, or a resolver "
+            "that did not answer within the timeout."
         )
         step.recommendation = (
             "Test the name against the authoritative server and check the DNS "
             "configuration of the diagnosing host."
         )
     report.steps.append(step)
-    return step.status is Status.ERROR
+    return step.status is Status.ERROR, addresses
 
 
-def _step_routing(host: str, port: int, report: HealthReport) -> bool:
-    """Determine the source IP and the next hop that would be used."""
+def _step_routing(host: str, port: int, report: HealthReport, addresses: list[str]) -> bool:
+    """Determine the source IP and the next hop that would be used.
+
+    The socket uses the address family of the resolved address, so that an
+    IPv6 target is inspected over IPv6 and an IPv4 target over IPv4.
+    """
     step = HealthCheckStep(name="Routing and source IP")
     started = time.perf_counter()
-    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    family = socket.AF_INET
+    target = host
+    for address in addresses:
+        if ":" in address:
+            family = socket.AF_INET6
+            target = address
+            break
+    else:
+        for address in addresses:
+            if ":" not in address:
+                target = address
+                break
+    probe = socket.socket(family, socket.SOCK_DGRAM)
     try:
         probe.settimeout(2.0)
-        probe.connect((host, port))
+        probe.connect((target, port))
         source_ip = probe.getsockname()[0]
         step.duration_ms = (time.perf_counter() - started) * 1000
-        step.detail = f"The connection to {host}:{port} would use the source IP {source_ip}."
+        step.detail = f"The connection to {target}:{port} would use the source IP {source_ip}."
     except OSError as exc:
         step.duration_ms = (time.perf_counter() - started) * 1000
         step.status = Status.ERROR
-        step.error = f"No route to {host}: {exc}"
+        step.error = f"No route to {target}: {exc}"
         step.cause = (
             "The local routing table has no usable path to the target network. Possible "
             "causes: a missing route, an incorrect default gateway, or a source address "
@@ -183,8 +225,37 @@ def _step_routing(host: str, port: int, report: HealthReport) -> bool:
     return step.status is Status.ERROR
 
 
-def _step_gateway(report: HealthReport) -> bool:
-    """Check whether the default gateway answers at all."""
+def _icmp_ping(address: str, timeout: float) -> bool | None:
+    """Send an ICMP echo request with the system ping command.
+
+    Returns ``True`` when the answer arrived, ``False`` when the target did
+    not answer and ``None`` when no usable ping implementation is available.
+    """
+    if _is_linux():
+        command = ["ping", "-c", "1", "-W", str(max(1, int(timeout))), address]
+    else:
+        command = ["ping", "-n", "1", "-w", str(max(1, int(timeout * 1000))), address]
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=timeout + 2,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return completed.returncode == 0
+
+
+def _step_gateway(report: HealthReport, probe_ports: bool = False) -> bool:
+    """Check whether the default gateway answers.
+
+    The default check is an ICMP echo request, which is the only measurement
+    that actually proves the reachability of the first hop. The additional
+    TCP probes against management ports are opt-in, because they cost several
+    seconds and their negative result does not prove anything.
+    """
     step = HealthCheckStep(name="Gateway reachability")
     gateway = _default_gateway()
     if gateway is None:
@@ -195,26 +266,40 @@ def _step_gateway(report: HealthReport) -> bool:
         return False
 
     started = time.perf_counter()
-    reachable = False
-    for port in (443, 80, 22):
-        try:
-            with socket.create_connection((gateway, port), timeout=1.5):
-                reachable = True
-                break
-        except OSError:
-            continue
+    answered = _icmp_ping(gateway, timeout=2.0)
     step.duration_ms = (time.perf_counter() - started) * 1000
-    if reachable:
-        step.detail = f"The gateway {gateway} answered on a management port."
-    else:
+
+    if answered is True:
+        step.detail = f"The gateway {gateway} answered the ICMP echo request."
+    elif answered is False:
         step.status = Status.WARNING
-        step.detail = f"The gateway {gateway} did not answer on ports 443, 80 or 22."
+        step.detail = f"The gateway {gateway} did not answer the ICMP echo request."
         step.cause = (
-            "No answer does not mean the gateway is down, many gateways only answer on "
-            "their own management interface. This is an indication, not a confirmed fault."
+            "A missing ICMP answer does not mean the gateway is down, many firewalls "
+            "block echo requests on the border interface. This is an indication, not a "
+            "confirmed fault."
         )
         step.confidence = Confidence.INDICATIVE
         step.recommendation = "Check the gateway state and the L2/L3 path to the target."
+    else:
+        step.status = Status.UNKNOWN
+        step.detail = f"The gateway {gateway} is known, but no ICMP probe is available."
+        step.cause = "The reachability of the gateway could not be measured."
+        step.confidence = Confidence.INDICATIVE
+
+    if probe_ports:
+        open_ports: list[int] = []
+        for port in (443, 80, 22):
+            try:
+                with socket.create_connection((gateway, port), timeout=1.5):
+                    open_ports.append(port)
+            except OSError:
+                continue
+        if open_ports:
+            step.detail += f" Management ports open: {', '.join(str(p) for p in open_ports)}."
+        else:
+            step.detail += " No management port answered, which is not conclusive."
+
     report.steps.append(step)
     return False
 
@@ -413,8 +498,9 @@ def run_health_check(
     timeout: float = 10.0,
     url: str | None = None,
     stop_on_error: bool = True,
-    check_tls: bool = True,
-    check_http: bool = True,
+    check_tls: bool | None = None,
+    check_http: bool | None = None,
+    gateway_probes: bool = False,
 ) -> tuple[HealthReport, ToolResult]:
     """Run the complete troubleshooting workflow against a target.
 
@@ -432,36 +518,67 @@ def run_health_check(
     stop_on_error:
         Stop the workflow after the first failing layer.
     check_tls:
-        Run the TLS validation layer.
+        Run the TLS validation layer. ``None`` selects it automatically, based
+        on the scheme of the URL and on the port. The selection is therefore
+        independent of the port number.
     check_http:
-        Run the HTTP application layer.
+        Run the HTTP application layer. ``None`` selects it automatically.
+    gateway_probes:
+        Additionally probe the management ports of the default gateway. The
+        probes cost several seconds and their negative result is not
+        conclusive, therefore they are opt-in.
     """
     host = validate_host(host)
     port = validate_port(port)
     timeout = validate_timeout(timeout)
     target_url = url or f"https://{host}:{port}/"
 
+    tls_selected = _select_tls_layer(check_tls, target_url, port)
+    http_selected = True if check_http is None else check_http
+
     report = HealthReport(target=f"{host}:{port}", host=host, port=port)
 
     if _step_local_configuration(report):
         return _build_result(report)
-    if _step_dns(host, report, timeout):
+    dns_failed, addresses = _step_dns(host, report, timeout)
+    if dns_failed:
         return _build_result(report)
-    if _step_routing(host, port, report):
+    if _step_routing(host, port, report, addresses):
         return _build_result(report)
-    _step_gateway(report)
+    _step_gateway(report, probe_ports=gateway_probes)
     if _step_tcp(host, port, report, timeout):
         return _build_result(report)
-    if check_tls and port in (443, 8443, 9443, 4443):
+    if tls_selected:
         tls_failed = _step_tls(host, port, report, timeout)
         if tls_failed and stop_on_error:
             return _build_result(report)
-    if check_http:
+    if http_selected:
         http_failed = _step_http(target_url, report, timeout)
         if http_failed and stop_on_error:
             return _build_result(report)
 
     return _build_result(report)
+
+
+#: Ports that are known to carry a TLS service.
+TLS_PORTS: frozenset[int] = frozenset({443, 465, 587, 636, 993, 995, 4443, 8443, 9443})
+
+
+def _select_tls_layer(check_tls: bool | None, url: str, port: int) -> bool:
+    """Decide whether the TLS layer is inspected.
+
+    An explicit choice always wins. Otherwise the layer is selected based on
+    the scheme of the URL and on the well known TLS ports, so that a TLS
+    service on an unusual port is still detected.
+    """
+    if check_tls is not None:
+        return check_tls
+    scheme = urlparse(url).scheme.lower()
+    if scheme == "https":
+        return True
+    if scheme == "http":
+        return False
+    return port in TLS_PORTS
 
 
 def _build_result(report: HealthReport) -> tuple[HealthReport, ToolResult]:
