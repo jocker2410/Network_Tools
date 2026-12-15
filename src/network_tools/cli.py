@@ -16,6 +16,8 @@ All tools are reachable through one entry point::
 
 from __future__ import annotations
 
+import platform
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -25,7 +27,7 @@ import typer
 from network_tools import __version__
 from network_tools.core.exceptions import NetworkToolError
 from network_tools.core.logging import setup_logging
-from network_tools.core.models import ToolResult
+from network_tools.core.models import CheckResult, Confidence, Severity, Status, ToolResult
 from network_tools.core.output import Renderer
 
 __all__ = ["app", "main"]
@@ -255,9 +257,20 @@ def http(
         None, "--header", "-H", help="Custom header, repeatable: -H 'Name: value'."
     ),
     proxy: str = typer.Option(None, "--proxy", help="Proxy URL for the request."),
+    compare_direct: bool = typer.Option(
+        True,
+        "--compare-direct/--no-compare-direct",
+        help="Also measure the direct path when a proxy is configured.",
+    ),
     no_redirect: bool = typer.Option(False, "--no-redirect", help="Do not follow redirects."),
     insecure: bool = typer.Option(False, "--insecure", help="Do not verify the TLS certificate."),
     data: str = typer.Option(None, "--data", "-d", help="Request body for POST/PUT requests."),
+    body_preview: int = typer.Option(
+        0,
+        "--body-preview",
+        help="Show the first N characters of the response body. Disabled by default, "
+        "a response body regularly contains confidential data.",
+    ),
     json_out: str = typer.Option(None, "--json", help="Write the result as JSON to this file."),
     csv_out: str = typer.Option(None, "--csv", help="Write the result as CSV to this file."),
     html_out: str = typer.Option(None, "--html", help="Write the result as HTML to this file."),
@@ -273,18 +286,27 @@ def http(
             timeout=timeout,
             headers=list(header or []),
             proxy=proxy,
+            compare_direct=compare_direct,
             follow_redirects=not no_redirect,
             verify_tls=not insecure,
             body=data,
+            body_preview=body_preview,
         )
     )
     renderer.banner(f"HTTP connection diagnosis - {report.url}")
-    for phase in report.phases:
-        renderer.phase(phase.name, phase.status, phase.detail)
-    if report.redirect_chain:
-        renderer.info("Redirect chain:")
-        for hop in report.redirect_chain:
-            renderer.note(f"  {hop['status']} {hop['from']} -> {hop['to']}")
+    for measurement in (report.direct, report.proxied):
+        if measurement is None:
+            continue
+        if measurement.mode != "direct":
+            renderer.info(f"Request path: {measurement.mode}")
+        for phase in measurement.phases:
+            renderer.phase(phase.name, phase.status, phase.detail)
+        if measurement.redirect_chain:
+            renderer.info("Redirect chain:")
+            for hop in measurement.redirect_chain:
+                renderer.note(f"  {hop['status']} {hop['from']} -> {hop['to']}")
+    if report.direct is not None and report.proxied is not None:
+        renderer.fields([(key, str(value)) for key, value in report.comparison.items()])
     _print_result(result, renderer)
     renderer.summary(result)
     _emit(result, renderer, json_out, csv_out, html_out)
@@ -301,6 +323,7 @@ def tcp(
     timeout: float = typer.Option(5.0, "--timeout", "-t", help="Timeout in seconds."),
     json_out: str = typer.Option(None, "--json", help="Write the result as JSON to this file."),
     csv_out: str = typer.Option(None, "--csv", help="Write the result as CSV to this file."),
+    html_out: str = typer.Option(None, "--html", help="Write the result as HTML to this file."),
 ) -> None:
     """Check a single TCP service and classify the result."""
     from network_tools.modules.tcp import build_tcp_result, check_tcp
@@ -320,7 +343,7 @@ def tcp(
     result = build_tcp_result(outcome)
     _print_result(result, renderer)
     renderer.summary(result)
-    _emit(result, renderer, json_out, csv_out, None)
+    _emit(result, renderer, json_out, csv_out, html_out)
 
 
 # ----------------------------------------------------------------------
@@ -504,6 +527,23 @@ def diagnose(
     no_stop: bool = typer.Option(
         False, "--no-stop", help="Continue the workflow after a failing layer."
     ),
+    tls: bool | None = typer.Option(
+        None,
+        "--tls/--no-tls",
+        help="Run or skip the TLS validation. By default the layer is selected "
+        "automatically, independent of the port number.",
+    ),
+    http: bool | None = typer.Option(
+        None,
+        "--http/--no-http",
+        help="Run or skip the HTTP application check. By default it is selected automatically.",
+    ),
+    gateway_probes: bool = typer.Option(
+        False,
+        "--gateway-probes",
+        help="Additionally probe the management ports of the default gateway. "
+        "The probes cost several seconds and are not conclusive.",
+    ),
     json_out: str = typer.Option(None, "--json", help="Write the result as JSON to this file."),
     csv_out: str = typer.Option(None, "--csv", help="Write the result as CSV to this file."),
     html_out: str = typer.Option(None, "--html", help="Write the result as HTML to this file."),
@@ -518,6 +558,9 @@ def diagnose(
         timeout=timeout,
         url=url,
         stop_on_error=not no_stop,
+        check_tls=tls,
+        check_http=http,
+        gateway_probes=gateway_probes,
     )
     renderer.banner(f"Network health check - {report.target}")
     for step in report.steps:
@@ -583,6 +626,8 @@ def subnet(
     split: int = typer.Option(None, "--split", help="Split the network into N subnets."),
     host: str = typer.Option(None, "--host", help="Host address to analyse inside the network."),
     json_out: str = typer.Option(None, "--json", help="Write the result as JSON to this file."),
+    csv_out: str = typer.Option(None, "--csv", help="Write the result as CSV to this file."),
+    html_out: str = typer.Option(None, "--html", help="Write the result as HTML to this file."),
 ) -> None:
     """Calculate network parameters and split subnets."""
     from network_tools.modules.subnet import analyze_subnet
@@ -614,7 +659,7 @@ def subnet(
         ]
         renderer.table(["Subnet", "Network", "Broadcast", "Hosts"], rows)
     _print_result(result, renderer)
-    _emit(result, renderer, json_out, None, None)
+    _emit(result, renderer, json_out, csv_out, html_out)
 
 
 @app.command()
@@ -671,6 +716,7 @@ def arp(
     no_persist: bool = typer.Option(False, "--no-persist", help="Do not write the state file."),
     json_out: str = typer.Option(None, "--json", help="Write the result as JSON to this file."),
     csv_out: str = typer.Option(None, "--csv", help="Write the result as CSV to this file."),
+    html_out: str = typer.Option(None, "--html", help="Write the result as HTML to this file."),
 ) -> None:
     """Show the neighbour table and detect new or changed devices."""
     from network_tools.modules.arp import analyze_neighbors
@@ -688,7 +734,7 @@ def arp(
     renderer.table(["IP address", "MAC", "Interface", "State", "Hostname"], rows)
     _print_result(result, renderer)
     renderer.summary(result)
-    _emit(result, renderer, json_out, csv_out, None)
+    _emit(result, renderer, json_out, csv_out, html_out)
 
 
 @app.command()
@@ -794,9 +840,41 @@ def proxy(
 # version
 # ----------------------------------------------------------------------
 @app.command()
-def version() -> None:
-    """Show the version of the toolkit."""
+def version(
+    ctx: typer.Context,
+    json_out: str = typer.Option(None, "--json", help="Write the version information as JSON."),
+    csv_out: str = typer.Option(None, "--csv", help="Write the version information as CSV."),
+    html_out: str = typer.Option(None, "--html", help="Write the version information as HTML."),
+) -> None:
+    """Show the version and the environment of the toolkit."""
+    information = {
+        "version": __version__,
+        "package": "network-tools",
+        "python_version": platform.python_version(),
+        "platform": platform.platform(),
+        "executable": sys.executable,
+    }
+
+    result = ToolResult(tool="version", target="nettools")
+    result.data = dict(information)
+    result.summary = dict(information)
+    result.add(
+        CheckResult(
+            name="Version",
+            status=Status.OK,
+            severity=Severity.OK,
+            message=(
+                f"nettools {__version__} on Python {information['python_version']} "
+                f"({information['platform']})."
+            ),
+            confidence=Confidence.CONFIRMED,
+            details=dict(information),
+        )
+    )
+
     typer.echo(f"nettools {__version__}")
+    typer.echo(f"Python {information['python_version']} on {information['platform']}")
+    _emit(result, _renderer(ctx), json_out, csv_out, html_out)
 
 
 def main() -> None:
