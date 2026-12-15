@@ -73,6 +73,7 @@ class FirewallOutcome:
     message: str = ""
     confidence: Confidence = Confidence.CONFIRMED
     recommendation: str | None = None
+    confirmed: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON serialisable representation."""
@@ -88,6 +89,7 @@ class FirewallOutcome:
             "message": self.message,
             "confidence": self.confidence.value,
             "recommendation": self.recommendation,
+            "confirmed": self.confirmed,
         }
 
 
@@ -251,25 +253,22 @@ def _evaluate(rule: FirewallRule, actual: str, message: str) -> tuple[Expectatio
             "Expected deny, but the service is reachable.",
             "Remove or correct the firewall rule that should block this service.",
         )
-    if actual == "REFUSED":
-        return (
-            Expectation.PASS,
-            "Expected deny, the port is closed and refuses the connection.",
-            None,
-        )
-    if actual == "TIMEOUT":
+    if actual in ("REFUSED", "TIMEOUT", "FILTERED"):
+        if rule.confirmed:
+            return (
+                Expectation.PASS,
+                f"Expected deny, the block is enforced ({actual.lower()}) and was "
+                "confirmed by an authoritative source.",
+                None,
+            )
         return (
             Expectation.UNKNOWN,
-            "Expected deny, but the connection timed out. A timeout is consistent with "
-            "a dropped packet, but it does not prove that the firewall is the cause.",
+            f"Expected deny, the port is {actual.lower()}. A closed or filtered port "
+            "proves that the service is not reachable, but it does not prove that the "
+            "firewall is the cause. The service may simply not be running.",
             "Confirm the block with the firewall logs or with a measurement from a "
-            "second network zone.",
-        )
-    if actual == "FILTERED":
-        return (
-            Expectation.UNKNOWN,
-            "Expected deny, but the UDP probe received no answer.",
-            "UDP probes are inconclusive without a protocol specific test.",
+            "second network zone. Set 'confirmed: true' in the matrix once the block "
+            "is confirmed.",
         )
     if actual == "DNS_ERROR":
         return (
@@ -318,6 +317,7 @@ def run_firewall_matrix(
                     else Confidence.INDICATIVE
                 ),
                 recommendation=recommendation,
+                confirmed=rule.confirmed,
             )
         )
 
@@ -344,6 +344,7 @@ def run_firewall_matrix(
                     "result": outcome.result.value,
                     "host": outcome.host,
                     "port": outcome.port,
+                    "confirmed": outcome.confirmed,
                 },
                 recommendation=outcome.recommendation,
             )

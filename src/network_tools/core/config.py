@@ -92,6 +92,11 @@ class FirewallRule:
     port: int
     protocol: str = "tcp"
     expected: str = "allow"
+    confirmed: bool = False
+    """Set to ``True`` when the block was already confirmed by an authoritative
+    source, for example by the firewall logs or by a measurement from a second
+    network zone. Only then does a closed or filtered port count as a
+    successfully enforced block."""
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON serialisable representation."""
@@ -101,6 +106,7 @@ class FirewallRule:
             "port": self.port,
             "protocol": self.protocol,
             "expected": self.expected,
+            "confirmed": self.confirmed,
         }
 
 
@@ -230,6 +236,7 @@ def load_firewall_matrix(path: str | Path) -> FirewallMatrix:
                 port=port,
                 protocol=protocol,
                 expected=expected,
+                confirmed=bool(entry.get("confirmed", False)),
             )
         )
     return FirewallMatrix(project=project, rules=rules, source=str(path))

@@ -25,10 +25,10 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from network_tools.core.exceptions import ValidationError
 from network_tools.core.logging import get_logger
 from network_tools.core.models import CheckResult, Confidence, Severity, Status, ToolResult
 from network_tools.core.utils import ensure_utc, humanize_ttl, utc_now
+from network_tools.core.validation import validate_host, validate_port, validate_timeout
 
 try:  # pragma: no cover - import guard
     from cryptography import x509
@@ -765,12 +765,13 @@ def analyze_tls(
     diagnose_invalid: bool = True,
 ) -> tuple[TlsReport, ToolResult]:
     """Convenience wrapper that analyses one target and returns both objects."""
-    if not host:
-        raise ValidationError("A target host is required.")
+    target = validate_host(host)
+    port_number = validate_port(port)
+    budget = validate_timeout(timeout)
     options = TlsOptions(
-        host=host,
-        port=port,
-        timeout=timeout,
+        host=target,
+        port=port_number,
+        timeout=budget,
         sni=sni,
         ca_file=ca_file,
         warn_days=warn_days,

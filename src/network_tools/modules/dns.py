@@ -116,6 +116,29 @@ class _QueryOutcome:
     elapsed_ms: float = 0.0
 
 
+def _address_family(address: str) -> str:
+    """Return the address family of ``address``.
+
+    The function never raises: an address that cannot be parsed is reported
+    as ``"unknown"`` so that the comparison stays usable.
+    """
+    try:
+        parsed = ipaddress.ip_address(address)
+    except ValueError:
+        return "unknown"
+    if parsed.version == 6:
+        return "IPv6"
+    return "IPv4"
+
+
+def _group_by_family(addresses: set[str]) -> dict[str, set[str]]:
+    """Group a set of addresses by their address family."""
+    grouped: dict[str, set[str]] = {}
+    for address in addresses:
+        grouped.setdefault(_address_family(address), set()).add(address)
+    return grouped
+
+
 def _format_rdata(text: str, record_type: str) -> str:
     """Return a readable representation of a single resource record."""
     if record_type == "TXT":
@@ -683,7 +706,14 @@ class DnsAnalyzer:
         )
 
     def _add_consistency_check(self, result: ToolResult, report: DnsReport) -> None:
-        """Compare the resolver answer with the answer of the system resolver."""
+        """Compare the resolver answer with the answer of the system resolver.
+
+        The comparison is done per address family.  A host that has no IPv6
+        connectivity does not return IPv6 addresses through the system
+        resolver, even when the zone publishes an AAAA record.  Treating that
+        as a split-DNS problem would produce a false alarm on every single
+        stack host, so the families are compared separately.
+        """
         resolver_addresses = set(report.resolved_addresses)
         system_addresses = set(self._system_addresses)
 
@@ -769,24 +799,73 @@ class DnsAnalyzer:
             )
             return
 
+        resolver_by_family = _group_by_family(resolver_addresses)
+        system_by_family = _group_by_family(system_addresses)
+
+        mismatched = sorted(
+            family
+            for family in set(resolver_by_family) & set(system_by_family)
+            if resolver_by_family[family] != system_by_family[family]
+        )
+        only_in_resolver = sorted(set(resolver_by_family) - set(system_by_family))
+
+        if mismatched:
+            result.add(
+                CheckResult(
+                    name="Resolver consistency",
+                    status=Status.WARNING,
+                    severity=Severity.WARNING,
+                    message=(
+                        "The resolver returns a different answer than the system resolver "
+                        f"for {', '.join(mismatched)} (possible split-DNS problem)."
+                    ),
+                    confidence=Confidence.LIKELY,
+                    details={
+                        "resolver_addresses": sorted(resolver_addresses),
+                        "system_addresses": sorted(system_addresses),
+                        "mismatched_families": mismatched,
+                    },
+                    recommendation=(
+                        "Compare the zone that is served to this host with the zone that is "
+                        "served to the clients; overlapping views are the usual cause."
+                    ),
+                )
+            )
+            return
+
+        if only_in_resolver:
+            result.add(
+                CheckResult(
+                    name="Resolver consistency",
+                    status=Status.OK,
+                    severity=Severity.INFO,
+                    message=(
+                        "The resolver and the system resolver return the same addresses. "
+                        f"The system resolver did not report {', '.join(only_in_resolver)} "
+                        "addresses, which is typical for a host without a matching "
+                        "connectivity path."
+                    ),
+                    confidence=Confidence.LIKELY,
+                    details={
+                        "resolver_addresses": sorted(resolver_addresses),
+                        "system_addresses": sorted(system_addresses),
+                        "families_only_in_resolver": only_in_resolver,
+                    },
+                )
+            )
+            return
+
         result.add(
             CheckResult(
                 name="Resolver consistency",
-                status=Status.WARNING,
-                severity=Severity.WARNING,
-                message=(
-                    "The resolver returns a different answer than the system resolver "
-                    "(possible split-DNS problem)."
-                ),
-                confidence=Confidence.LIKELY,
+                status=Status.OK,
+                severity=Severity.OK,
+                message="The resolver and the system resolver return the same addresses.",
+                confidence=Confidence.CONFIRMED,
                 details={
                     "resolver_addresses": sorted(resolver_addresses),
                     "system_addresses": sorted(system_addresses),
                 },
-                recommendation=(
-                    "Compare the zone that is served to this host with the zone that is "
-                    "served to the clients; overlapping views are the usual cause."
-                ),
             )
         )
 
